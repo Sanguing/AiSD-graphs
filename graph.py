@@ -1,25 +1,15 @@
 import numpy as np
+import sys
+import time
 
-#TO DO:
-# sortowanie topologiczne
-# generowanie grafów wg wymagań
-
-# GRAPH DEFINITION
-
-# V = 5
-# E = [(1,2),(2,5),(2,4),(3,1),(3,2),(4,3),(5,4),(5,1)]
-PATH_DFS_NEIGH = []
-PATH_DFS_GRAPH = []
-
-
-def dfs_with_cycle_detection(graph, func_name):
+def dfs_with_cycle_detection(graph, func_name, glob, V):
     visited = [False] * len(graph)
     stack = [False] * len(graph)
     path = []
     
     for node in range(len(graph)):
         if not visited[node]:
-            cycle_path = func_name(node, visited, stack, graph, path)
+            cycle_path = func_name(node, visited, stack, graph, path, glob, V)
             if cycle_path:
                 for i in range(len(cycle_path)):
                     cycle_path[i] += 1
@@ -27,7 +17,7 @@ def dfs_with_cycle_detection(graph, func_name):
     return None  # Brak cyklu
 
 
-def dfs_detect_cycle_neigh(node, visited, stack, graph, path):
+def dfs_detect_cycle_neigh(node, visited, stack, graph, path, PATH_DFS_NEIGH, V):
     visited[node] = True
     PATH_DFS_NEIGH.append(node + 1)
     stack[node] = True  
@@ -39,7 +29,7 @@ def dfs_detect_cycle_neigh(node, visited, stack, graph, path):
                 cycle_path = path[path.index(neighbor):] 
                 return cycle_path
             if not visited[neighbor]:
-                result = dfs_detect_cycle_neigh(neighbor, visited, stack, graph, path)
+                result = dfs_detect_cycle_neigh(neighbor, visited, stack, graph, path, PATH_DFS_NEIGH, V)
                 if result:
                     return result
     stack[node] = False 
@@ -47,7 +37,7 @@ def dfs_detect_cycle_neigh(node, visited, stack, graph, path):
     return None
 
 
-def dfs_detect_cycle_graph(node, visited, stack, graph, path):
+def dfs_detect_cycle_graph(node, visited, stack, graph, path, PATH_DFS_GRAPH, V):
     visited[node] = True
     PATH_DFS_GRAPH.append(node + 1)
     stack[node] = True  
@@ -59,7 +49,7 @@ def dfs_detect_cycle_graph(node, visited, stack, graph, path):
                 cycle_path = path[path.index(neighbor):] 
                 return cycle_path
             if not visited[neighbor]:
-                result = dfs_detect_cycle_graph(neighbor, visited, stack, graph, path)
+                result = dfs_detect_cycle_graph(neighbor, visited, stack, graph, path, PATH_DFS_GRAPH, V)
                 if result:
                     return result
     stack[node] = False 
@@ -122,130 +112,159 @@ def kahn_alg_graph(graph, V, indegree):
     
     return result
 
-with open('input.txt', 'r') as file:
-    first_line = file.readline().strip().split()
-    V = int(first_line[0])
-    E = [list(map(int, line.strip().split())) for line in file.readlines()]
+
+def main():
     
-print(E)
-print(V)
-
-# NEIGHBOURHOOD MATRIX IMPLEMENTATION
-neigh_matrix = np.zeros((V, V))
-
-for a in E:
-    neigh_matrix[a[0] - 1][a[1] - 1] = 1
-    neigh_matrix[a[1] - 1][a[0] - 1] = -1
-
-print("\n-------------------------------\n")
-print("NEIGHBORHOOD MATRIX:")
-print(neigh_matrix)
-
-
-#  LISTS IMPLEMENTATION FOR GRAPH MATRIX
-
-#initialization
-next_list, former_list, incident_list = [], [], []
-for i in range(V):
-    next_list.append([])
-    former_list.append([])
-    inner_list = []
-    for j in range(V):
-        inner_list.append(j + 1)
-    incident_list.append(inner_list)
-
-#adding/substracting elemnt by iteration over every edge
-for a in E:
-    next_list[a[0] - 1].append(a[1])
-    former_list[a[1] - 1].append(a[0])
-    incident_list[a[0] - 1].remove(a[1])
-    incident_list[a[1] - 1].remove(a[0])
+    sys.setrecursionlimit(100000)
+    times = {}
     
-#sorting in lexicographic order for unity
-for i in range(len(next_list)):
-    next_list[i], former_list[i], incident_list[i] = sorted(next_list[i]), sorted(former_list[i]), sorted(incident_list[i])
+    PATH_DFS_NEIGH = []
+    PATH_DFS_GRAPH = []
 
-# GRAPH MATRIX IMPLEMENTATION
-graph_matrix = np.zeros((V, V+3))
-print("\n------------------------------\n")
+    with open('input.txt', 'r') as file:
+        first_line = file.readline().strip().split()
+        V = int(first_line[0])
+        E = [list(map(int, line.strip().split())) for line in file.readlines()]
+        
+    print(E)
+    # print(V)
 
-print("GRAPH MATRIX:")
-print(f"{next_list = }")    
-print(f"{former_list = }")
-print(f"{incident_list = }\n")
+    # NEIGHBOURHOOD MATRIX IMPLEMENTATION
+    neigh_matrix = np.zeros((V, V))
 
-print("AFTER NEXT_LIST (1st step):")
-for i in range(len(next_list)):
-    for j in range(len(next_list[i])):
-        graph_matrix[i][next_list[i][j] - 1] = next_list[i][-1]
-    #last before last before last column
-    if len(next_list[i]) > 0:
-        graph_matrix[i][V - 1] = next_list[i][0]        
-print(graph_matrix)
+    for a in E:
+        neigh_matrix[a[0] - 1][a[1] - 1] = 1
+        neigh_matrix[a[1] - 1][a[0] - 1] = -1
 
-print("AFTER FORMER_LIST (2nd step):")
-for i in range(len(former_list)):
-    for j in range(len(former_list[i])):
-        graph_matrix[i][former_list[i][j] - 1] += (former_list[i][-1] + V)
-    #last before last column
-    if len(former_list[i]) > 0:
-        graph_matrix[i][V+1] = former_list[i][0]
-print(graph_matrix)
+    print("\n-------------------------------\n")
+    print("NEIGHBORHOOD MATRIX:")
+    print(neigh_matrix)
 
-print("AFTER INCIDENT LIST (3rd step) - FINAL FORM:")
-for i in range(len(incident_list)):
-    for j in range(len(incident_list[i])):
-        graph_matrix[i][incident_list[i][j] - 1] = -incident_list[i][-1]
-    #last column
-    graph_matrix[i][-1] = incident_list[i][0]
-print(graph_matrix)
 
-#DFSmsasiedztwa
+    #  LISTS IMPLEMENTATION FOR GRAPH MATRIX
 
-print("\n-------------------------------\n")
-print("DFS_msasiedztwa:")
-cycle_path = dfs_with_cycle_detection(neigh_matrix, dfs_detect_cycle_neigh)
+    #initialization
+    next_list, former_list, incident_list = [], [], []
+    for i in range(V):
+        next_list.append([])
+        former_list.append([])
+        inner_list = []
+        for j in range(V):
+            inner_list.append(j + 1)
+        incident_list.append(inner_list)
 
-if cycle_path:
-    print("Cycle path: ", cycle_path)
-else:
-    print("No cycle detedcted")
+    #adding/substracting elemnt by iteration over every edge
+    for a in E:
+        next_list[a[0] - 1].append(a[1])
+        former_list[a[1] - 1].append(a[0])
+        incident_list[a[0] - 1].remove(a[1])
+        incident_list[a[1] - 1].remove(a[0])
+        
+    #sorting in lexicographic order for unity
+    for i in range(len(next_list)):
+        next_list[i], former_list[i], incident_list[i] = sorted(next_list[i]), sorted(former_list[i]), sorted(incident_list[i])
 
-print("DFS PATH(neigh):", PATH_DFS_NEIGH)
+    # GRAPH MATRIX IMPLEMENTATION
+    graph_matrix = np.zeros((V, V+3))
+    print("\n------------------------------\n")
+
+    print("GRAPH MATRIX:")
+    print(f"{next_list = }")    
+    print(f"{former_list = }")
+    print(f"{incident_list = }\n")
+
+    print("AFTER NEXT_LIST (1st step):")
+    for i in range(len(next_list)):
+        for j in range(len(next_list[i])):
+            graph_matrix[i][next_list[i][j] - 1] = next_list[i][-1]
+        #last before last before last column
+        if len(next_list[i]) > 0:
+            graph_matrix[i][V - 1] = next_list[i][0]        
+    print(graph_matrix)
+
+    print("AFTER FORMER_LIST (2nd step):")
+    for i in range(len(former_list)):
+        for j in range(len(former_list[i])):
+            graph_matrix[i][former_list[i][j] - 1] += (former_list[i][-1] + V)
+        #last before last column
+        if len(former_list[i]) > 0:
+            graph_matrix[i][V+1] = former_list[i][0]
+    print(graph_matrix)
+
+    print("AFTER INCIDENT LIST (3rd step) - FINAL FORM:")
+    for i in range(len(incident_list)):
+        for j in range(len(incident_list[i])):
+            graph_matrix[i][incident_list[i][j] - 1] = -incident_list[i][-1]
+        #last column
+        graph_matrix[i][-1] = incident_list[i][0]
+    print(graph_matrix)
+
+    #DFSmsasiedztwa
+
+    print("\n-------------------------------\n")
+    print("DFS_msasiedztwa:")
+    t1 = time.perf_counter()
+    cycle_path = dfs_with_cycle_detection(neigh_matrix, dfs_detect_cycle_neigh, PATH_DFS_NEIGH, V)
+    t2 = time.perf_counter()
+    times['DFS_m_sasiedztwa'] = (t2 - t1)
+    if cycle_path:
+        print("Cycle path: ", cycle_path)
+    else:
+        print("No cycle detedcted")
+
+    print("DFS PATH(neigh):", PATH_DFS_NEIGH)
+        
+    #DELmsasiedztwa
+    print("\n-------------------------------\n")
+    print("DEL_msasiedztwa:")
+    #określanie stopni wierzchołków
+    degree_in = [0] * V
+    degree_out = [0] * V
+
+    for i in range(len(neigh_matrix)):
+        for j in range(len(neigh_matrix[i])):
+            if neigh_matrix[i][j] == 1:
+                degree_out[i] += 1  
+            elif neigh_matrix[i][j] == -1:
+                degree_in[i] += 1
+                
+    degree_in_pom = degree_in[:]
+
+    t1 = time.perf_counter()
+    PATH_KAHN_NEIGH = kahn_alg_neigh(neigh_matrix, V, degree_in_pom)
+    t2 = time.perf_counter()
+    times['DEL_m_sasiedztwa'] = (t2 - t1)
+    print(f"{PATH_KAHN_NEIGH = }")
+
+    #DFSmgrafu
+    print("\n-------------------------------\n")
+    print("DFS_mgrafu:")
+    t1 = time.perf_counter()
+    cycle_path = dfs_with_cycle_detection(graph_matrix, dfs_detect_cycle_graph, PATH_DFS_GRAPH, V)
+    t2 = time.perf_counter()
+    times['DFS_m_grafu'] = (t2 - t1)
+
+    if cycle_path:
+        print("Cycle path: ", cycle_path)
+    else:
+        print("No cycle detedcted")
+        
+    print("DFS PATH(graph): ", PATH_DFS_NEIGH)
+
+    #DELmgrafu
+    print("\n-------------------------------\n")
+    print("DEL_mgrafu:")
+    t1 = time.perf_counter()
+    PATH_KAHN_GRAPH = kahn_alg_graph(graph_matrix, V, degree_in)
+    t2 = time.perf_counter()
+    times['DEL_m_grafu'] = (t2 - t1)
+    print(f"{PATH_KAHN_GRAPH = }")
+    print(V)
+    return times
     
-#DELmsasiedztwa
-print("\n-------------------------------\n")
-print("DEL_msasiedztwa:")
-#określanie stopni wierzchołków
-degree_in = [0] * V
-degree_out = [0] * V
-
-for i in range(len(neigh_matrix)):
-    for j in range(len(neigh_matrix[i])):
-        if neigh_matrix[i][j] == 1:
-            degree_out[i] += 1  
-        elif neigh_matrix[i][j] == -1:
-            degree_in[i] += 1
-            
-degree_in_pom = degree_in[:]
-
-PATH_KAHN_NEIGH = kahn_alg_neigh(neigh_matrix, V, degree_in_pom)
-print(f"{PATH_KAHN_NEIGH = }")
-
-#DFSmgrafu
-print("\n-------------------------------\n")
-print("DFS_mgrafu:")
-cycle_path = dfs_with_cycle_detection(graph_matrix, dfs_detect_cycle_graph)
-
-if cycle_path:
-    print("Cycle path: ", cycle_path)
-else:
-    print("No cycle detedcted")
     
-print("DFS PATH(graph): ", PATH_DFS_NEIGH)
-
-#DELmgrafu
-print("\n-------------------------------\n")
-print("DEL_mgrafu:")
-PATH_KAHN_GRAPH = kahn_alg_graph(graph_matrix, V, degree_in)
-print(f"{PATH_KAHN_GRAPH = }")
+if __name__ == "__main__":
+    t = main()
+    print(t)
+    
+    
